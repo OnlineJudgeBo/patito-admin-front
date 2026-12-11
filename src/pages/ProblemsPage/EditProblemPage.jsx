@@ -20,6 +20,7 @@ import './CKEditorStyle.css';
 import '../../components/CKEditor/ckeditor.css';
 import UploadAdapter from "../../components/CKEditor/upload_adapter.js";
 import { StatementPreview } from '../../components/Statement/StatementPreview';
+import StatementPdfField from '../../components/Statement/StatementPdfField';
 import TopicClassificationComponent from '../../components/TopicClassification/TopicClassification.jsx';
 import { apiService } from '../../services/apiService';
 import FileManagerPage from '../FileManagerPage/FileManagerPage';
@@ -65,6 +66,7 @@ const EditForm = () => {
         Source: '',
         Hint: '',
         Spj: 'N',
+        StatementPdf: '',
         Classifications: [],
     });
 
@@ -91,6 +93,7 @@ const EditForm = () => {
                     Source: data.source || '',
                     Hint: data.hint || '',
                     Spj: data.spj === 'Y' ? 'Y' : 'N',
+                    StatementPdf: data.statementPdf || '',
                 });
                 setPickerSelected(data.classifications || []);
                 setDataLoaded(true);
@@ -106,7 +109,7 @@ const EditForm = () => {
 
     const validationSchema = Yup.object().shape({
         Title: Yup.string().required('El título es obligatorio'),
-        Description: Yup.string().required('La descripción es obligatoria'),
+        Description: Yup.string().when('StatementPdf', { is: (pdf) => !pdf, then: (schema) => schema.required('La descripción es obligatoria') }),
         MemoryLimit: Yup.number().required('El límite de memoria es obligatorio').positive('Debe ser positivo'),
         TimeLimit: Yup.number().required('El límite de tiempo es obligatorio').positive('Debe ser positivo'),
     });
@@ -327,6 +330,8 @@ const EditForm = () => {
                     </div>
                 </fieldset>
             </div>
+
+            <StatementPdfField value={formik.values.StatementPdf} onChange={(url) => formik.setFieldValue('StatementPdf', url)} />
 
             <div className="mb-6">
                 <label htmlFor="problem-description" className="block text-xl font-semibold mb-2">Descripción del Problema</label>
