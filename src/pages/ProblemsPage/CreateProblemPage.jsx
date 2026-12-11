@@ -18,6 +18,7 @@ import { groupsForApi } from '../../components/JudgeFiles/ScoringGroupsEditor';
 import UploadAdapter from "../../components/CKEditor/upload_adapter.js";
 import { MathStatementEditor } from '../../components/Statement/MathStatementEditor';
 import { StatementPreview } from '../../components/Statement/StatementPreview';
+import StatementPdfField from '../../components/Statement/StatementPdfField';
 import TopicClassificationComponent from '../../components/TopicClassification/TopicClassification.jsx';
 import { apiService } from '../../services/apiService';
 import './CKEditorStyle.css';
@@ -146,6 +147,7 @@ const CreateProblemPage = () => {
         Source: '',
         Hint: '',
         Spj: 'N',
+        StatementPdf: '',
         Classifications: [],
     });
 
@@ -167,6 +169,7 @@ const CreateProblemPage = () => {
                     Source: '',
                     Hint: '',
                     Spj: 'N',
+                    StatementPdf: '',
                 });
                 setDataLoaded(true);
             } catch (error) {
@@ -178,11 +181,11 @@ const CreateProblemPage = () => {
 
     const validationSchema = Yup.object().shape({
         Title: Yup.string().required('El título es obligatorio'),
-        Description: Yup.string().required('La descripción es obligatoria'),
+        Description: Yup.string().when('StatementPdf', { is: (pdf) => !pdf, then: (schema) => schema.required('La descripción es obligatoria') }),
         MemoryLimit: Yup.number().required('El límite de memoria es obligatorio').positive('Debe ser positivo'),
         TimeLimit: Yup.number().required('El límite de tiempo es obligatorio').positive('Debe ser positivo'),
-        Input: Yup.string().required('La descripción de la entrada es obligatoria'),
-        Output: Yup.string().required('La descripción de la salida es obligatoria'),
+        Input: Yup.string().when('StatementPdf', { is: (pdf) => !pdf, then: (schema) => schema.required('La descripción de la entrada es obligatoria') }),
+        Output: Yup.string().when('StatementPdf', { is: (pdf) => !pdf, then: (schema) => schema.required('La descripción de la salida es obligatoria') }),
     });
 
     const formik = useFormik({
@@ -279,6 +282,8 @@ const CreateProblemPage = () => {
                     </div>
                 </fieldset>
             </div>
+
+            <StatementPdfField value={formik.values.StatementPdf} onChange={(url) => formik.setFieldValue('StatementPdf', url)} />
 
             <div className="mb-6">
                 <label htmlFor="problem-description" className="block text-xl font-semibold mb-2">Descripción del Problema</label>
