@@ -11,6 +11,7 @@ import { apiService } from '../../services/apiService.js';
 import { fixTimeFormat, parseJSON } from '../../utils/Utils';
 import CkeditorComponent from "./CkeditorComponent";
 import ExamFields from "./ExamFields";
+import ContestTrackField from "./ContestTrackField";
 import OfficialPdfUpload from "./OfficialPdfUpload";
 import LanguageListComponent from "./LanguageListComponent";
 
@@ -43,6 +44,7 @@ const EditContestPage = () => {
         isHidden: false,
         isExam: false,
         obi: false,
+        track: 'GENERAL',
         examLabIps: '',
         users: '',
         selectedUser: [],
@@ -81,6 +83,7 @@ const EditContestPage = () => {
                 isHidden: data.defunct === DEFUNCT.HIDDEN,
                 isExam: Boolean(data.isExam),
                 obi: Boolean(data.obi),
+                track: data.track || 'GENERAL',
                 examLabIps: data.examLabIps || '',
                 selectedUser: data.selectedUser || '',
                 selectedProblem: data.selectedProblem || '',
@@ -208,7 +211,8 @@ const EditContestPage = () => {
                                             </label>
                                             <p className="mt-1 text-xs text-gray-500">Se evalúan todos los casos y el ranking suma el mejor puntaje de cada problema.</p>
                                         </div>
-                                        <ExamFields formik={formik} />
+                                        <ContestTrackField />
+<ExamFields formik={formik} />
 
                                         <CkeditorComponent setFieldValue={formik.setFieldValue} valueElement={descriptionData} />
 
