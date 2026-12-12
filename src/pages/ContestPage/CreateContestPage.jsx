@@ -9,6 +9,7 @@ import { apiService } from '../../services/apiService.js';
 import { fixTimeFormat, parseJSON } from '../../utils/Utils';
 import CkeditorComponent from "./CkeditorComponent";
 import ExamFields from "./ExamFields";
+import ContestTrackField from "./ContestTrackField";
 import OfficialPdfUpload from "./OfficialPdfUpload";
 import LanguageListComponent from "./LanguageListComponent";
 
@@ -41,6 +42,7 @@ const CreateContestPage = () => {
         isHidden: false,
         isExam: false,
         obi: false,
+        track: 'GENERAL',
         examLabIps: '',
         startDate: currentDate,
         startTime: getCurrentTime(),
@@ -170,7 +172,8 @@ const CreateContestPage = () => {
                                     </label>
                                     <p className="mt-1 text-xs text-gray-500">Se evalúan todos los casos y el ranking suma el mejor puntaje de cada problema.</p>
                                 </div>
-                                <ExamFields formik={formik} />
+                                <ContestTrackField />
+<ExamFields formik={formik} />
 
                                 <CkeditorComponent setFieldValue={formik.setFieldValue} valueElement="" />
 
