@@ -37,6 +37,14 @@ const downloadCsv = (fileName, rows) => {
     URL.revokeObjectURL(link.href);
 };
 
+const ACTION_LABELS = {
+    release: 'liberado',
+    logout_all: 'sesiones cerradas',
+    logout_device: 'sesión cerrada en una PC',
+};
+
+const toMs = (value) => new Date(String(value).replace(' ', 'T')).getTime();
+
 const formatTime = (value) => new Date(value).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 export default function ExamMonitorPage() {
@@ -80,10 +88,11 @@ export default function ExamMonitorPage() {
 
     // Who was refused and who logged in or submitted from outside the lab, for the exam record.
     const downloadReport = () => {
-        const rows = [['Tipo', 'Usuario', 'IP', 'Detalle', 'Cantidad', 'Primera vez', 'Última vez']];
+        const rows = [['Tipo', 'Usuario', 'IP', 'Detalle', 'Cantidad', 'Primera vez', 'Última vez', 'Atendido']];
         monitor.events.forEach(event => rows.push([
             'Intento bloqueado', event.userId || 'sin sesión', event.ip, EVENT_REASONS[event.reason] ?? event.reason,
             event.attempts, formatDateTime(event.firstAt), formatDateTime(event.lastAt),
+            eventHandledBy(event) ? describe(eventHandledBy(event)) : '',
         ]));
         if (monitor.labIps.length > 0) {
             monitor.participants.forEach(participant => participant.ips
@@ -91,11 +100,15 @@ export default function ExamMonitorPage() {
                 .forEach(usage => rows.push([
                     'Actividad fuera del laboratorio', participant.userId, usage.ip,
                     `${usage.logins} logins, ${usage.submissions} envíos`, usage.logins + usage.submissions,
-                    formatDateTime(usage.firstSeen), formatDateTime(usage.lastSeen),
+                    formatDateTime(usage.firstSeen), formatDateTime(usage.lastSeen), '',
                 ])));
         }
         monitor.alerts.forEach(alert => rows.push([
             `Alerta: ${ALERT_LABELS[alert.code] ?? alert.code}`, alert.userIds.join(', '), alert.ips.join(', '), alert.message, '', '', '',
+            alertHandledBy(alert) ? describe(alertHandledBy(alert)) : '',
+        ]));
+        actions.forEach(action => rows.push([
+            'Acción del docente', action.userId, '', ACTION_LABELS[action.action] ?? action.action, '', '', formatDateTime(action.doneAt), action.doneBy,
         ]));
         downloadCsv(`examen-${contestId}-reporte.csv`, rows);
     };
@@ -107,6 +120,36 @@ export default function ExamMonitorPage() {
     if (!monitor) {
         return <div className="p-4 text-center">Cargando...</div>;
     }
+
+    // The last thing staff did about a user (release, log out) at or after `after`, if any.
+    const actions = monitor.actions ?? [];
+    const handledAfter = (userId, after) => [...actions].reverse()
+        .find(action => action.userId.toLowerCase() === userId.toLowerCase() && toMs(action.doneAt) >= after);
+    const describe = (action) => `${ACTION_LABELS[action.action] ?? action.action} ${formatTime(action.doneAt)} por ${action.doneBy}`;
+
+    // Alerts come from the whole exam history; one is handled when staff acted on every user in it after
+    // the last use of the suspicious IP: the newest outside-lab IP, or without lab IPs every IP but the
+    // one in use now (the most recent). Similar code is not something a release answers.
+    const alertHandledBy = (alert) => {
+        if (alert.code === 'SIMILAR_CODE' || alert.userIds.length === 0) return null;
+        let last = null;
+        for (const userId of alert.userIds) {
+            const participant = monitor.participants.find(item => item.userId.toLowerCase() === userId.toLowerCase());
+            const usages = (participant?.ips ?? []).filter(usage => alert.ips.length === 0 || alert.ips.includes(usage.ip));
+            const outside = usages.filter(usage => !usage.isLab).map(usage => toMs(usage.lastSeen));
+            const times = usages.map(usage => toMs(usage.lastSeen)).sort((a, b) => b - a);
+            const lastSeen = monitor.labIps.length > 0 && outside.length > 0
+                ? Math.max(...outside)
+                : (times.length > 1 ? times[1] : times[0] ?? 0);
+            const action = handledAfter(userId, lastSeen);
+            if (!action) return null;
+            last = action;
+        }
+        return last;
+    };
+    const eventHandledBy = (event) => (event.reason === 'other_session' && event.userId ? handledAfter(event.userId, toMs(event.lastAt)) : null);
+    const lastActionOf = (userId) => handledAfter(userId, 0);
+    const alerts = [...monitor.alerts].sort((a, b) => Boolean(alertHandledBy(a)) - Boolean(alertHandledBy(b)));
 
     const participants = onlyFlagged
         ? monitor.participants.filter(participant => participant.alertCodes.length > 0)
@@ -141,13 +184,17 @@ export default function ExamMonitorPage() {
             <section className="mb-6 space-y-2">
                 {monitor.alerts.length === 0
                     ? <div className="rounded border border-green-300 bg-green-50 p-3 text-green-800">Sin alertas.</div>
-                    : monitor.alerts.map((alert, index) => (
-                        <div key={index} className={`rounded border p-3 ${SEVERITY_STYLES[alert.severity] ?? SEVERITY_STYLES.medium}`}>
-                            <span className="mr-2 font-semibold">{ALERT_LABELS[alert.code] ?? alert.code}</span>
-                            {alert.message}
-                            {alert.ips.length > 0 && <span className="ml-2 text-xs">[{alert.ips.join(', ')}]</span>}
-                        </div>
-                    ))}
+                    : alerts.map((alert, index) => {
+                        const handled = alertHandledBy(alert);
+                        return (
+                            <div key={index} className={`rounded border p-3 ${handled ? 'border-gray-200 bg-gray-50 text-gray-500' : SEVERITY_STYLES[alert.severity] ?? SEVERITY_STYLES.medium}`}>
+                                <span className="mr-2 font-semibold">{ALERT_LABELS[alert.code] ?? alert.code}</span>
+                                {alert.message}
+                                {alert.ips.length > 0 && <span className="ml-2 text-xs">[{alert.ips.join(', ')}]</span>}
+                                {handled && <span className="ml-2 text-xs font-medium">Atendida: {describe(handled)}</span>}
+                            </div>
+                        );
+                    })}
             </section>
 
             <section className="mb-6">
@@ -170,10 +217,13 @@ export default function ExamMonitorPage() {
                             </thead>
                             <tbody className="bg-white divide-y divide-gray-200">
                                 {monitor.events.map(event => (
-                                    <tr key={`${event.userId}-${event.ip}-${event.reason}`}>
+                                    <tr key={`${event.userId}-${event.ip}-${event.reason}`} className={eventHandledBy(event) ? 'text-gray-400' : undefined}>
                                         <td className="px-4 py-2">{event.userId || <span className="text-gray-500">sin sesión</span>}</td>
                                         <td className="px-4 py-2">{event.ip}</td>
-                                        <td className="px-4 py-2">{EVENT_REASONS[event.reason] ?? event.reason}</td>
+                                        <td className="px-4 py-2">
+                                            {EVENT_REASONS[event.reason] ?? event.reason}
+                                            {eventHandledBy(event) && <div className="text-xs">Atendido: {describe(eventHandledBy(event))}</div>}
+                                        </td>
                                         <td className="px-4 py-2 text-center font-semibold">{event.attempts}</td>
                                         <td className="px-4 py-2 text-center">{formatTime(event.firstAt)}</td>
                                         <td className="px-4 py-2 text-center">{formatTime(event.lastAt)}</td>
@@ -232,6 +282,9 @@ export default function ExamMonitorPage() {
                     )}
             </section>
 
+            <h2 className="mb-1 text-lg font-semibold">Historial de actividad</h2>
+            <p className="mb-2 text-xs text-gray-500">Todo lo que hizo cada participante durante el examen, por IP. No indica quién está conectado ahora: eso está en &quot;Computadora de cada estudiante&quot;.</p>
+
             <label className="mb-2 inline-flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={onlyFlagged} onChange={() => setOnlyFlagged(value => !value)} />
                 Solo participantes con alertas
@@ -252,7 +305,8 @@ export default function ExamMonitorPage() {
                 <tbody className="bg-white">
                     {participants.map(participant => {
                         const rows = participant.ips.length > 0 ? participant.ips : [null];
-                        const flagged = participant.alertCodes.length > 0;
+                        const flagged = alerts.some(alert => !alertHandledBy(alert)
+                            && alert.userIds.some(userId => userId.toLowerCase() === participant.userId.toLowerCase()));
                         return rows.map((usage, index) => (
                             <tr key={`${participant.userId}-${usage?.ip ?? 'none'}`} className={`border-b ${flagged ? 'bg-red-50' : ''}`}>
                                 {index === 0 && (
@@ -260,6 +314,7 @@ export default function ExamMonitorPage() {
                                         <td rowSpan={rows.length} className="px-4 py-2 align-top text-sm">
                                             <div className="font-medium">{participant.userId}</div>
                                             {participant.nick !== participant.userId && <div className="text-xs text-gray-500">{participant.nick}</div>}
+                                            {lastActionOf(participant.userId) && <div className="text-xs text-gray-500">{describe(lastActionOf(participant.userId))}</div>}
                                         </td>
                                         <td rowSpan={rows.length} className="px-4 py-2 align-top text-xs">
                                             {participant.alertCodes.map(code => (
