@@ -45,7 +45,14 @@ const ACTION_LABELS = {
 
 const toMs = (value) => new Date(String(value).replace(' ', 'T')).getTime();
 
-const formatTime = (value) => new Date(value).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+// Exams can last days: a time that is not from today carries its date, so first and last seen read right.
+const formatTime = (value) => {
+    const date = new Date(String(value).replace(' ', 'T'));
+    const time = date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return date.toDateString() === new Date().toDateString()
+        ? time
+        : `${date.toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit' })} ${time}`;
+};
 
 export default function ExamMonitorPage() {
     const { contestId } = useParams();
