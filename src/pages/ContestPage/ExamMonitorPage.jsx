@@ -37,10 +37,18 @@ const downloadCsv = (fileName, rows) => {
     URL.revokeObjectURL(link.href);
 };
 
+// What the staff member did, as read in "Atendida por X a las 10:05: ...".
 const ACTION_LABELS = {
-    release: 'liberado',
-    logout_all: 'sesiones cerradas',
-    logout_device: 'sesión cerrada en una PC',
+    release: 'se le permitió seguir el examen en otra computadora',
+    logout_all: 'se cerraron todas sus sesiones',
+    logout_device: 'se cerró la sesión de la otra computadora',
+};
+
+// Alerts a viewer closed, per browser; storage can be missing (private window), so every access is guarded.
+const closedKey = (contestId) => `exam-monitor-closed-${contestId}`;
+const alertKey = (alert) => `${alert.code}|${alert.userIds.join(',')}|${alert.ips.join(',')}`;
+const readClosed = (contestId) => {
+    try { return JSON.parse(localStorage.getItem(closedKey(contestId)) || '[]'); } catch { return []; }
 };
 
 const toMs = (value) => new Date(String(value).replace(' ', 'T')).getTime();
@@ -57,6 +65,12 @@ const formatTime = (value) => {
 export default function ExamMonitorPage() {
     const { contestId } = useParams();
     const [monitor, setMonitor] = useState(null);
+    const [closed, setClosed] = useState(() => readClosed(contestId));
+    const closeAlert = (alert) => {
+        const next = [...closed, alertKey(alert)];
+        setClosed(next);
+        try { localStorage.setItem(closedKey(contestId), JSON.stringify(next)); } catch { /* kept for this visit only */ }
+    };
     const [error, setError] = useState(null);
     const [onlyFlagged, setOnlyFlagged] = useState(false);
     const [releasing, setReleasing] = useState(null);
@@ -79,7 +93,7 @@ export default function ExamMonitorPage() {
         setReleasing(userId);
         apiService.delete(`contests/${contestId}/exam-sessions/${encodeURIComponent(userId)}`)
             .then(load)
-            .catch(() => setError('No se pudo liberar la sesión.'))
+            .catch(() => setError('No se pudo permitir el cambio de computadora.'))
             .finally(() => setReleasing(null));
     };
 
@@ -132,7 +146,7 @@ export default function ExamMonitorPage() {
     const actions = monitor.actions ?? [];
     const handledAfter = (userId, after) => [...actions].reverse()
         .find(action => action.userId.toLowerCase() === userId.toLowerCase() && toMs(action.doneAt) >= after);
-    const describe = (action) => `${ACTION_LABELS[action.action] ?? action.action} ${formatTime(action.doneAt)} por ${action.doneBy}`;
+    const describe = (action) => `Atendida por ${action.doneBy} a las ${formatTime(action.doneAt)}: ${ACTION_LABELS[action.action] ?? action.action}`;
 
     // Alerts come from the whole exam history; one is handled when staff acted on every user in it after
     // the last use of the suspicious IP: the newest outside-lab IP, or without lab IPs every IP but the
@@ -156,7 +170,50 @@ export default function ExamMonitorPage() {
     };
     const eventHandledBy = (event) => (event.reason === 'other_session' && event.userId ? handledAfter(event.userId, toMs(event.lastAt)) : null);
     const lastActionOf = (userId) => handledAfter(userId, 0);
-    const alerts = [...monitor.alerts].sort((a, b) => Boolean(alertHandledBy(a)) - Boolean(alertHandledBy(b)));
+    const isPast = (alert) => Boolean(alertHandledBy(alert)) || closed.includes(alertKey(alert));
+    const alerts = monitor.alerts.filter(alert => !isPast(alert));
+    const pastAlerts = monitor.alerts.filter(isPast);
+    const events = monitor.events.filter(event => !eventHandledBy(event));
+    const pastEvents = monitor.events.filter(event => eventHandledBy(event));
+
+    const eventsTable = (list) => (
+        <table className="table-auto w-full border-collapse text-sm">
+                            <thead className="bg-gray-700 text-white">
+                                <tr>
+                                    <th className="px-4 py-2 text-left">Usuario</th>
+                                    <th className="px-4 py-2 text-left">IP</th>
+                                    <th className="px-4 py-2 text-left">Motivo</th>
+                                    <th className="px-4 py-2">Intentos</th>
+                                    <th className="px-4 py-2">Primera vez</th>
+                                    <th className="px-4 py-2">Última vez</th>
+                                    <th className="px-4 py-2"></th>
+                                </tr>
+                            </thead>
+                            <tbody className="bg-white divide-y divide-gray-200">
+                                {list.map(event => (
+                                    <tr key={`${event.userId}-${event.ip}-${event.reason}`}>
+                                        <td className="px-4 py-2">{event.userId || <span className="text-gray-500">sin sesión</span>}</td>
+                                        <td className="px-4 py-2">{event.ip}</td>
+                                        <td className="px-4 py-2">
+                                            {EVENT_REASONS[event.reason] ?? event.reason}
+                                            {eventHandledBy(event) && <div className="text-xs">{describe(eventHandledBy(event))}</div>}
+                                        </td>
+                                        <td className="px-4 py-2 text-center font-semibold">{event.attempts}</td>
+                                        <td className="px-4 py-2 text-center">{formatTime(event.firstAt)}</td>
+                                        <td className="px-4 py-2 text-center">{formatTime(event.lastAt)}</td>
+                                        <td className="px-4 py-2 text-right">
+                                            {event.userId && event.device && (
+                                                <button type="button" onClick={() => logOut(event.userId, event.device)}
+                                                    className={ACTION_BUTTON}>
+                                                    Cerrar sesión de esa PC
+                                                </button>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+    );
 
     const participants = onlyFlagged
         ? monitor.participants.filter(participant => participant.alertCodes.length > 0)
@@ -189,69 +246,53 @@ export default function ExamMonitorPage() {
             </p>
 
             <section className="mb-6 space-y-2">
-                {monitor.alerts.length === 0
-                    ? <div className="rounded border border-green-300 bg-green-50 p-3 text-green-800">Sin alertas.</div>
-                    : alerts.map((alert, index) => {
-                        const handled = alertHandledBy(alert);
-                        return (
-                            <div key={index} className={`rounded border p-3 ${handled ? 'border-gray-200 bg-gray-50 text-gray-500' : SEVERITY_STYLES[alert.severity] ?? SEVERITY_STYLES.medium}`}>
+                {alerts.length === 0
+                    ? <div className="rounded border border-green-300 bg-green-50 p-3 text-green-800">Sin alertas pendientes.</div>
+                    : alerts.map(alert => (
+                        <div key={alertKey(alert)} className={`flex items-start gap-2 rounded border p-3 ${SEVERITY_STYLES[alert.severity] ?? SEVERITY_STYLES.medium}`}>
+                            <div className="flex-1">
                                 <span className="mr-2 font-semibold">{ALERT_LABELS[alert.code] ?? alert.code}</span>
                                 {alert.message}
                                 {alert.ips.length > 0 && <span className="ml-2 text-xs">[{alert.ips.join(', ')}]</span>}
-                                {handled && <span className="ml-2 text-xs font-medium">Atendida: {describe(handled)}</span>}
                             </div>
-                        );
-                    })}
+                            <button type="button" title="Cerrar: pasa a alertas pasadas" aria-label="Cerrar alerta"
+                                onClick={() => closeAlert(alert)} className="px-1 text-lg leading-none opacity-60 hover:opacity-100">×</button>
+                        </div>
+                    ))}
+                {pastAlerts.length > 0 && (
+                    <details className="rounded border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600">
+                        <summary className="cursor-pointer font-medium">Alertas pasadas: atendidas o cerradas ({pastAlerts.length})</summary>
+                        <div className="mt-2 space-y-2">
+                            {pastAlerts.map(alert => (
+                                <div key={alertKey(alert)}>
+                                    <span className="mr-2 font-semibold">{ALERT_LABELS[alert.code] ?? alert.code}</span>
+                                    {alert.message}
+                                    {alert.ips.length > 0 && <span className="ml-2 text-xs">[{alert.ips.join(', ')}]</span>}
+                                    <div className="text-xs">{alertHandledBy(alert) ? describe(alertHandledBy(alert)) : 'Cerrada en este navegador.'}</div>
+                                </div>
+                            ))}
+                        </div>
+                    </details>
+                )}
             </section>
 
             <section className="mb-6">
                 <h2 className="mb-1 text-lg font-semibold">Eventos: intentos bloqueados</h2>
                 <p className="mb-2 text-xs text-gray-500">Cada vez que alguien quiso entrar al examen desde fuera del laboratorio o desde una segunda computadora.</p>
-                {monitor.events.length === 0
-                    ? <div className="text-sm text-gray-500">Nadie fue bloqueado.</div>
-                    : (
-                        <table className="table-auto w-full border-collapse text-sm">
-                            <thead className="bg-gray-700 text-white">
-                                <tr>
-                                    <th className="px-4 py-2 text-left">Usuario</th>
-                                    <th className="px-4 py-2 text-left">IP</th>
-                                    <th className="px-4 py-2 text-left">Motivo</th>
-                                    <th className="px-4 py-2">Intentos</th>
-                                    <th className="px-4 py-2">Primera vez</th>
-                                    <th className="px-4 py-2">Última vez</th>
-                                    <th className="px-4 py-2"></th>
-                                </tr>
-                            </thead>
-                            <tbody className="bg-white divide-y divide-gray-200">
-                                {monitor.events.map(event => (
-                                    <tr key={`${event.userId}-${event.ip}-${event.reason}`} className={eventHandledBy(event) ? 'text-gray-400' : undefined}>
-                                        <td className="px-4 py-2">{event.userId || <span className="text-gray-500">sin sesión</span>}</td>
-                                        <td className="px-4 py-2">{event.ip}</td>
-                                        <td className="px-4 py-2">
-                                            {EVENT_REASONS[event.reason] ?? event.reason}
-                                            {eventHandledBy(event) && <div className="text-xs">Atendido: {describe(eventHandledBy(event))}</div>}
-                                        </td>
-                                        <td className="px-4 py-2 text-center font-semibold">{event.attempts}</td>
-                                        <td className="px-4 py-2 text-center">{formatTime(event.firstAt)}</td>
-                                        <td className="px-4 py-2 text-center">{formatTime(event.lastAt)}</td>
-                                        <td className="px-4 py-2 text-right">
-                                            {event.userId && event.device && (
-                                                <button type="button" onClick={() => logOut(event.userId, event.device)}
-                                                    className={ACTION_BUTTON}>
-                                                    Cerrar sesión de esa PC
-                                                </button>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    )}
+                {events.length === 0
+                    ? <div className="text-sm text-gray-500">No hay intentos pendientes.</div>
+                    : eventsTable(events)}
+                {pastEvents.length > 0 && (
+                    <details className="mt-2 rounded border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600">
+                        <summary className="cursor-pointer font-medium">Intentos pasados, ya atendidos ({pastEvents.length})</summary>
+                        <div className="mt-2">{eventsTable(pastEvents)}</div>
+                    </details>
+                )}
             </section>
 
             <section className="mb-6">
                 <h2 className="mb-1 text-lg font-semibold">Computadora de cada estudiante</h2>
-                <p className="mb-2 text-xs text-gray-500">Cada estudiante queda ligado a la primera computadora (navegador) desde la que abrió el examen. Si cambió de máquina, libéralo y entrará desde la nueva; la anterior queda bloqueada.</p>
+                <p className="mb-2 text-xs text-gray-500">Cada estudiante queda ligado a la primera computadora (navegador) desde la que abrió el examen. Si pidió cambiar de computadora, presiona "Permitir otra computadora": la siguiente que abra el examen queda como la suya y la anterior queda bloqueada.</p>
                 {monitor.sessions.length === 0
                     ? <div className="text-sm text-gray-500">Nadie abrió el examen todavía.</div>
                     : (
@@ -275,7 +316,7 @@ export default function ExamMonitorPage() {
                                         <td className="px-4 py-2 text-right">
                                             <button type="button" disabled={releasing === session.userId} onClick={() => release(session.userId)}
                                                 className={ACTION_BUTTON}>
-                                                Liberar
+                                                Permitir otra computadora
                                             </button>
                                             <button type="button" onClick={() => logOut(session.userId)}
                                                 className={`ml-2 ${ACTION_BUTTON}`}>
