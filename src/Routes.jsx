@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import PrivateRoute from './PrivateRoute';
 import Sidebar from './components/Sidebar';
+import ExamAlertsWatcher from './components/ExamAlertsWatcher';
 import UseAuth from './hooks/UseAuth';
 import CourseAdminDetailPage from './pages/AcademicPage/CourseAdminDetailPage';
 import ListAcademicCoursePage from './pages/AcademicPage/ListAcademicCoursePage';
@@ -47,7 +48,10 @@ const App = () => {
         <BrowserRouter>
             <div className='flex'>
                 {isAuthenticated && (
-                    <Sidebar />
+                    <>
+                        <Sidebar />
+                        <ExamAlertsWatcher />
+                    </>
                 )}
                 <main className='min-w-0 flex-1 p-4 ml-5 mt-1 transition-[width] duration-300 ease-in-out'>
                     <Routes>
