@@ -8,7 +8,7 @@ import { DeleteContestComponent } from './DeleteContestComponent';
 import { PromoteComponent } from './PromoteComponent';
 import { DEFUNCT } from '../../utils/defunctStates';
 import { ACTION_BUTTON, EXAM_BUTTON, MENU_ITEM } from './adminStyles';
-import { Activity, ChevronDown, Download, FileArchive, Link2, MessageCircle, Monitor, Pencil, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ChevronDown, Download, FileArchive, Link2, MessageCircle, Monitor, Pencil, RotateCcw, ShieldCheck } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 
@@ -234,7 +234,7 @@ function ListContestPage2() {
                                             </a>
                                             {problem.isExam && (
                                                 <a className={EXAM_BUTTON} href={`/admin/contests/${problem.contestId}/monitor`}>
-                                                    <Activity className="h-4 w-4" /> Monitoreo
+                                                    <span className="text-center leading-tight">Monitor<br />Examen</span>
                                                 </a>
                                             )}
                                             <a className={ACTION_BUTTON} href={`/admin/contests/${problem.contestId}/clarifications`}>
