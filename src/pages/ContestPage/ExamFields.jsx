@@ -47,7 +47,7 @@ export default function ExamFields({ formik }) {
                         name="examLabIps"
                         rows={2}
                         placeholder="203.0.113.10, 203.0.113.0/24"
-                        className="mt-1 p-2 border border-gray-300 rounded-md w-full font-mono text-sm"
+                        className="mt-1 p-2 border border-gray-300 rounded-md w-full"
                     />
                     <div className="flex items-center gap-3 mt-1">
                         <button type="button" onClick={addMyIp} className="text-sm px-3 py-1 border border-gray-300 rounded-md hover:bg-gray-100">

@@ -7,11 +7,10 @@ import { getRuntimeValue } from '../../utils/runtimeConfig';
 import { DeleteContestComponent } from './DeleteContestComponent';
 import { PromoteComponent } from './PromoteComponent';
 import { DEFUNCT } from '../../utils/defunctStates';
-import { ChevronDown, Download, FileArchive, Link2, MessageCircle, Monitor, Pencil, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ACTION_BUTTON, MENU_ITEM } from './adminStyles';
+import { Activity, ChevronDown, Download, FileArchive, Link2, MessageCircle, Monitor, Pencil, RotateCcw, ShieldCheck } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-const ACTION_BUTTON = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50';
-const MENU_ITEM = 'flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50';
 
 // Public page of a contest: CONTEST_URL ('...?cid={id}') in config.js, or next to the site's logout.php.
 const contestUrl = (contestId) => {
@@ -244,6 +243,11 @@ function ListContestPage2() {
                                                     Más <ChevronDown className="h-4 w-4" />
                                                 </PopoverTrigger>
                                                 <PopoverContent align="end" className="w-72 p-1">
+                                                    {problem.isExam && (
+                                                        <a className={MENU_ITEM} href={`/admin/contests/${problem.contestId}/monitor`}>
+                                                            <Activity className="h-4 w-4" /> Monitoreo de examen
+                                                        </a>
+                                                    )}
                                                     <a className={MENU_ITEM} href={`/admin/contests/${problem.contestId}/similarity`}>
                                                         <ShieldCheck className="h-4 w-4" /> Anti-plagio
                                                     </a>
