@@ -7,8 +7,8 @@ import { getRuntimeValue } from '../../utils/runtimeConfig';
 import { DeleteContestComponent } from './DeleteContestComponent';
 import { PromoteComponent } from './PromoteComponent';
 import { DEFUNCT } from '../../utils/defunctStates';
-import { ACTION_BUTTON, MENU_ITEM } from './adminStyles';
-import { Activity, ChevronDown, Download, FileArchive, Link2, MessageCircle, Monitor, Pencil, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ACTION_BUTTON, EXAM_BUTTON, MENU_ITEM } from './adminStyles';
+import { ChevronDown, Download, FileArchive, Link2, MessageCircle, Monitor, Pencil, RotateCcw, ShieldCheck } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 
@@ -232,6 +232,11 @@ function ListContestPage2() {
                                             <a className={ACTION_BUTTON} href={`/admin/contests/edit/${problem.contestId}`}>
                                                 <Pencil className="h-4 w-4" /> Editar
                                             </a>
+                                            {problem.isExam && (
+                                                <a className={EXAM_BUTTON} href={`/admin/contests/${problem.contestId}/monitor`}>
+                                                    <span className="text-center leading-tight">Monitor<br />Examen</span>
+                                                </a>
+                                            )}
                                             <a className={ACTION_BUTTON} href={`/admin/contests/${problem.contestId}/clarifications`}>
                                                 <MessageCircle className="h-4 w-4" /> Aclaraciones
                                                 {pendingClarifications[problem.contestId] > 0 && (
@@ -243,11 +248,6 @@ function ListContestPage2() {
                                                     Más <ChevronDown className="h-4 w-4" />
                                                 </PopoverTrigger>
                                                 <PopoverContent align="end" className="w-72 p-1">
-                                                    {problem.isExam && (
-                                                        <a className={MENU_ITEM} href={`/admin/contests/${problem.contestId}/monitor`}>
-                                                            <Activity className="h-4 w-4" /> Monitoreo de examen
-                                                        </a>
-                                                    )}
                                                     <a className={MENU_ITEM} href={`/admin/contests/${problem.contestId}/similarity`}>
                                                         <ShieldCheck className="h-4 w-4" /> Anti-plagio
                                                     </a>
