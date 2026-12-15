@@ -23,6 +23,19 @@ const EVENT_REASONS = {
     other_session: 'Otra computadora',
 };
 
+const formatDateTime = (value) => new Date(value).toLocaleString('es-BO');
+
+// Excel in Spanish opens ";"-separated files with the BOM as UTF-8.
+const downloadCsv = (fileName, rows) => {
+    const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const text = '\uFEFF' + rows.map(row => row.map(cell).join(';')).join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(link.href);
+};
+
 const formatTime = (value) => new Date(value).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 export default function ExamMonitorPage() {
@@ -31,6 +44,7 @@ export default function ExamMonitorPage() {
     const [error, setError] = useState(null);
     const [onlyFlagged, setOnlyFlagged] = useState(false);
     const [releasing, setReleasing] = useState(null);
+    const [notice, setNotice] = useState(null);
 
     const load = useCallback(() => {
         apiService.get(`contests/${contestId}/exam-monitor`)
@@ -51,6 +65,38 @@ export default function ExamMonitorPage() {
             .then(load)
             .catch(() => setError('No se pudo liberar la sesión.'))
             .finally(() => setReleasing(null));
+    };
+
+    // Closes the user's PHP sessions on their next page: one browser (device) or all of them.
+    const logOut = (userId, device) => {
+        const query = device ? `?device=${device}` : '';
+        apiService.create(`contests/${contestId}/exam-sessions/${encodeURIComponent(userId)}/logout${query}`, {})
+            .then(() => setNotice(device
+                ? `Se cerrará la sesión de ${userId} en esa computadora en su próxima página.`
+                : `Se cerrarán todas las sesiones de ${userId} en su próxima página.`))
+            .catch(() => setError('No se pudo cerrar la sesión.'));
+    };
+
+    // Who was refused and who logged in or submitted from outside the lab, for the exam record.
+    const downloadReport = () => {
+        const rows = [['Tipo', 'Usuario', 'IP', 'Detalle', 'Cantidad', 'Primera vez', 'Última vez']];
+        monitor.events.forEach(event => rows.push([
+            'Intento bloqueado', event.userId || 'sin sesión', event.ip, EVENT_REASONS[event.reason] ?? event.reason,
+            event.attempts, formatDateTime(event.firstAt), formatDateTime(event.lastAt),
+        ]));
+        if (monitor.labIps.length > 0) {
+            monitor.participants.forEach(participant => participant.ips
+                .filter(usage => !usage.isLab)
+                .forEach(usage => rows.push([
+                    'Actividad fuera del laboratorio', participant.userId, usage.ip,
+                    `${usage.logins} logins, ${usage.submissions} envíos`, usage.logins + usage.submissions,
+                    formatDateTime(usage.firstSeen), formatDateTime(usage.lastSeen),
+                ])));
+        }
+        monitor.alerts.forEach(alert => rows.push([
+            `Alerta: ${ALERT_LABELS[alert.code] ?? alert.code}`, alert.userIds.join(', '), alert.ips.join(', '), alert.message, '', '', '',
+        ]));
+        downloadCsv(`examen-${contestId}-reporte.csv`, rows);
     };
 
     if (error && !monitor) {
@@ -78,11 +124,13 @@ export default function ExamMonitorPage() {
                 <div className="flex items-center gap-3">
                     <a href={`/admin/contests/${contestId}/machines`} className="text-sm font-semibold text-blue-600">Máquinas</a>
                     <a href={`/admin/contests/${contestId}/similarity`} className="text-sm font-semibold text-blue-600">Similitud</a>
+                    <button type="button" onClick={downloadReport} className="rounded bg-gray-700 px-3 py-1 text-sm text-white hover:bg-gray-800">Descargar reporte (CSV)</button>
                     <button type="button" onClick={load} className="rounded bg-gray-200 px-3 py-1 text-sm hover:bg-gray-300">Actualizar ahora</button>
                 </div>
             </div>
 
             {error && <div className="mb-2 text-sm text-red-600">{error}</div>}
+            {notice && <div className="mb-2 text-sm text-green-700">{notice}</div>}
 
             <p className="mb-3 text-xs text-gray-500">
                 La IP es un indicio, no una prueba: se marca actividad desde IP distintas con 5 minutos o menos de diferencia. Los datos móviles cambian de IP y un laboratorio comparte una sola IP pública.
@@ -116,6 +164,7 @@ export default function ExamMonitorPage() {
                                     <th className="px-4 py-2">Intentos</th>
                                     <th className="px-4 py-2">Primera vez</th>
                                     <th className="px-4 py-2">Última vez</th>
+                                    <th className="px-4 py-2"></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -127,6 +176,14 @@ export default function ExamMonitorPage() {
                                         <td className="px-4 py-2 text-center font-semibold">{event.attempts}</td>
                                         <td className="px-4 py-2 text-center">{formatTime(event.firstAt)}</td>
                                         <td className="px-4 py-2 text-center">{formatTime(event.lastAt)}</td>
+                                        <td className="px-4 py-2 text-right">
+                                            {event.userId && event.device && (
+                                                <button type="button" onClick={() => logOut(event.userId, event.device)}
+                                                    className="rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-100">
+                                                    Cerrar sesión de esa PC
+                                                </button>
+                                            )}
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -161,6 +218,10 @@ export default function ExamMonitorPage() {
                                             <button type="button" disabled={releasing === session.userId} onClick={() => release(session.userId)}
                                                 className="rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50 disabled:opacity-50">
                                                 Liberar
+                                            </button>
+                                            <button type="button" onClick={() => logOut(session.userId)}
+                                                className="ml-2 rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50">
+                                                Cerrar todas sus sesiones
                                             </button>
                                         </td>
                                     </tr>
