@@ -19,12 +19,12 @@ function ReleaseButton({ contestId, userId }) {
             .catch(() => setState('error'));
     };
     if (state === 'done') {
-        return <span className="text-xs">Liberado: ya puede entrar desde la nueva computadora.</span>;
+        return <span className="text-xs">Listo: ya puede seguir el examen en la nueva computadora.</span>;
     }
     return (
         <button type="button" disabled={state === 'busy'} onClick={release}
             className="rounded border border-white/70 px-2 py-0.5 text-xs font-medium hover:bg-white/10 disabled:opacity-50">
-            {state === 'error' ? 'No se pudo, reintentar' : 'Cambió de máquina: liberar'}
+            {state === 'error' ? 'No se pudo, reintentar' : 'Permitir otra computadora'}
         </button>
     );
 }
@@ -56,7 +56,7 @@ export default function ExamAlertsWatcher() {
                                         <p>{item.userId || 'Alguien sin sesión'} intentó entrar {REASONS[item.reason] ?? ''} en {item.title} (IP {item.ip}).</p>
                                         {item.reason === 'other_session' && item.userId && (
                                             <>
-                                                <p className="text-xs">Si el estudiante pidió cambiar de máquina, libéralo. Si no, puede ser otra persona usando su cuenta.</p>
+                                                <p className="text-xs">Si el estudiante pidió cambiar de computadora, permítelo. Si no, puede ser otra persona usando su cuenta.</p>
                                                 <ReleaseButton contestId={item.contestId} userId={item.userId} />
                                             </>
                                         )}
