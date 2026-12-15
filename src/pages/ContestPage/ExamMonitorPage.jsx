@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { apiService } from '../../services/apiService';
+import { ACTION_BUTTON } from './adminStyles';
 
 const REFRESH_MS = 30000;
 
@@ -118,14 +119,14 @@ export default function ExamMonitorPage() {
                     <h1 className="text-2xl font-bold">Monitoreo de examen: {monitor.title}</h1>
                     <p className="text-sm text-gray-500">
                         {monitor.startTime} → {monitor.endTime} · Actualizado {formatTime(monitor.generatedAt)} (cada 30 s)
-                        {monitor.labIps.length > 0 && <> · Laboratorio: <span className="font-mono">{monitor.labIps.join(', ')}</span></>}
+                        {monitor.labIps.length > 0 && <> · Laboratorio: <span>{monitor.labIps.join(', ')}</span></>}
                     </p>
                 </div>
-                <div className="flex items-center gap-3">
-                    <a href={`/admin/contests/${contestId}/machines`} className="text-sm font-semibold text-blue-600">Máquinas</a>
-                    <a href={`/admin/contests/${contestId}/similarity`} className="text-sm font-semibold text-blue-600">Similitud</a>
-                    <button type="button" onClick={downloadReport} className="rounded bg-gray-700 px-3 py-1 text-sm text-white hover:bg-gray-800">Descargar reporte (CSV)</button>
-                    <button type="button" onClick={load} className="rounded bg-gray-200 px-3 py-1 text-sm hover:bg-gray-300">Actualizar ahora</button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <a href={`/admin/contests/${contestId}/machines`} className={ACTION_BUTTON}>Máquinas</a>
+                    <a href={`/admin/contests/${contestId}/similarity`} className={ACTION_BUTTON}>Similitud</a>
+                    <button type="button" onClick={downloadReport} className={ACTION_BUTTON}>Descargar reporte (CSV)</button>
+                    <button type="button" onClick={load} className={ACTION_BUTTON}>Actualizar ahora</button>
                 </div>
             </div>
 
@@ -144,7 +145,7 @@ export default function ExamMonitorPage() {
                         <div key={index} className={`rounded border p-3 ${SEVERITY_STYLES[alert.severity] ?? SEVERITY_STYLES.medium}`}>
                             <span className="mr-2 font-semibold">{ALERT_LABELS[alert.code] ?? alert.code}</span>
                             {alert.message}
-                            {alert.ips.length > 0 && <span className="ml-2 font-mono text-xs">[{alert.ips.join(', ')}]</span>}
+                            {alert.ips.length > 0 && <span className="ml-2 text-xs">[{alert.ips.join(', ')}]</span>}
                         </div>
                     ))}
             </section>
@@ -156,7 +157,7 @@ export default function ExamMonitorPage() {
                     ? <div className="text-sm text-gray-500">Nadie fue bloqueado.</div>
                     : (
                         <table className="table-auto w-full border-collapse text-sm">
-                            <thead className="bg-gray-100">
+                            <thead className="bg-gray-700 text-white">
                                 <tr>
                                     <th className="px-4 py-2 text-left">Usuario</th>
                                     <th className="px-4 py-2 text-left">IP</th>
@@ -167,11 +168,11 @@ export default function ExamMonitorPage() {
                                     <th className="px-4 py-2"></th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody className="bg-white divide-y divide-gray-200">
                                 {monitor.events.map(event => (
-                                    <tr key={`${event.userId}-${event.ip}-${event.reason}`} className="border-b bg-red-50">
+                                    <tr key={`${event.userId}-${event.ip}-${event.reason}`}>
                                         <td className="px-4 py-2">{event.userId || <span className="text-gray-500">sin sesión</span>}</td>
-                                        <td className="px-4 py-2 font-mono">{event.ip}</td>
+                                        <td className="px-4 py-2">{event.ip}</td>
                                         <td className="px-4 py-2">{EVENT_REASONS[event.reason] ?? event.reason}</td>
                                         <td className="px-4 py-2 text-center font-semibold">{event.attempts}</td>
                                         <td className="px-4 py-2 text-center">{formatTime(event.firstAt)}</td>
@@ -179,7 +180,7 @@ export default function ExamMonitorPage() {
                                         <td className="px-4 py-2 text-right">
                                             {event.userId && event.device && (
                                                 <button type="button" onClick={() => logOut(event.userId, event.device)}
-                                                    className="rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-100">
+                                                    className={ACTION_BUTTON}>
                                                     Cerrar sesión de esa PC
                                                 </button>
                                             )}
@@ -198,7 +199,7 @@ export default function ExamMonitorPage() {
                     ? <div className="text-sm text-gray-500">Nadie abrió el examen todavía.</div>
                     : (
                         <table className="table-auto w-full border-collapse text-sm">
-                            <thead className="bg-gray-100">
+                            <thead className="bg-gray-700 text-white">
                                 <tr>
                                     <th className="px-4 py-2 text-left">Usuario</th>
                                     <th className="px-4 py-2 text-left">IP</th>
@@ -207,20 +208,20 @@ export default function ExamMonitorPage() {
                                     <th className="px-4 py-2"></th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody className="bg-white divide-y divide-gray-200">
                                 {monitor.sessions.map(session => (
-                                    <tr key={session.userId} className="border-b">
+                                    <tr key={session.userId}>
                                         <td className="px-4 py-2">{session.userId}</td>
-                                        <td className="px-4 py-2 font-mono">{session.ip}</td>
+                                        <td className="px-4 py-2">{session.ip}</td>
                                         <td className="px-4 py-2 text-center">{formatTime(session.startedAt)}</td>
                                         <td className="px-4 py-2 text-center">{formatTime(session.lastSeen)}</td>
                                         <td className="px-4 py-2 text-right">
                                             <button type="button" disabled={releasing === session.userId} onClick={() => release(session.userId)}
-                                                className="rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50 disabled:opacity-50">
+                                                className={ACTION_BUTTON}>
                                                 Liberar
                                             </button>
                                             <button type="button" onClick={() => logOut(session.userId)}
-                                                className="ml-2 rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50">
+                                                className={`ml-2 ${ACTION_BUTTON}`}>
                                                 Cerrar todas sus sesiones
                                             </button>
                                         </td>
@@ -269,7 +270,7 @@ export default function ExamMonitorPage() {
                                 )}
                                 {usage ? (
                                     <>
-                                        <td className="px-4 py-2 font-mono text-sm">
+                                        <td className="px-4 py-2 text-sm">
                                             {usage.ip}
                                             {usage.isLab && <span className="ml-2 rounded bg-green-100 px-1 text-xs text-green-800">lab</span>}
                                         </td>
