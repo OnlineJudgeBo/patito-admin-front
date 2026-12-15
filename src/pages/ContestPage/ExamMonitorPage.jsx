@@ -18,6 +18,11 @@ const SEVERITY_STYLES = {
     medium: 'border-amber-300 bg-amber-50 text-amber-800',
 };
 
+const EVENT_REASONS = {
+    outside_lab: 'Fuera del laboratorio',
+    other_session: 'Otra computadora',
+};
+
 const formatTime = (value) => new Date(value).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 export default function ExamMonitorPage() {
@@ -25,6 +30,7 @@ export default function ExamMonitorPage() {
     const [monitor, setMonitor] = useState(null);
     const [error, setError] = useState(null);
     const [onlyFlagged, setOnlyFlagged] = useState(false);
+    const [releasing, setReleasing] = useState(null);
 
     const load = useCallback(() => {
         apiService.get(`contests/${contestId}/exam-monitor`)
@@ -37,6 +43,15 @@ export default function ExamMonitorPage() {
         const timer = setInterval(load, REFRESH_MS);
         return () => clearInterval(timer);
     }, [load]);
+
+    // The student's next page, from whatever computer, takes over the exam.
+    const release = (userId) => {
+        setReleasing(userId);
+        apiService.delete(`contests/${contestId}/exam-sessions/${encodeURIComponent(userId)}`)
+            .then(load)
+            .catch(() => setError('No se pudo liberar la sesión.'))
+            .finally(() => setReleasing(null));
+    };
 
     if (error && !monitor) {
         return <div className="p-4 text-red-600">{error}</div>;
@@ -84,6 +99,75 @@ export default function ExamMonitorPage() {
                             {alert.ips.length > 0 && <span className="ml-2 font-mono text-xs">[{alert.ips.join(', ')}]</span>}
                         </div>
                     ))}
+            </section>
+
+            <section className="mb-6">
+                <h2 className="mb-1 text-lg font-semibold">Eventos: intentos bloqueados</h2>
+                <p className="mb-2 text-xs text-gray-500">Cada vez que alguien quiso entrar al examen desde fuera del laboratorio o desde una segunda computadora.</p>
+                {monitor.events.length === 0
+                    ? <div className="text-sm text-gray-500">Nadie fue bloqueado.</div>
+                    : (
+                        <table className="table-auto w-full border-collapse text-sm">
+                            <thead className="bg-gray-100">
+                                <tr>
+                                    <th className="px-4 py-2 text-left">Usuario</th>
+                                    <th className="px-4 py-2 text-left">IP</th>
+                                    <th className="px-4 py-2 text-left">Motivo</th>
+                                    <th className="px-4 py-2">Intentos</th>
+                                    <th className="px-4 py-2">Primera vez</th>
+                                    <th className="px-4 py-2">Última vez</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {monitor.events.map(event => (
+                                    <tr key={`${event.userId}-${event.ip}-${event.reason}`} className="border-b bg-red-50">
+                                        <td className="px-4 py-2">{event.userId || <span className="text-gray-500">sin sesión</span>}</td>
+                                        <td className="px-4 py-2 font-mono">{event.ip}</td>
+                                        <td className="px-4 py-2">{EVENT_REASONS[event.reason] ?? event.reason}</td>
+                                        <td className="px-4 py-2 text-center font-semibold">{event.attempts}</td>
+                                        <td className="px-4 py-2 text-center">{formatTime(event.firstAt)}</td>
+                                        <td className="px-4 py-2 text-center">{formatTime(event.lastAt)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+            </section>
+
+            <section className="mb-6">
+                <h2 className="mb-1 text-lg font-semibold">Computadora de cada estudiante</h2>
+                <p className="mb-2 text-xs text-gray-500">Cada estudiante queda ligado a la primera computadora (navegador) desde la que abrió el examen. Si cambió de máquina, libéralo y entrará desde la nueva; la anterior queda bloqueada.</p>
+                {monitor.sessions.length === 0
+                    ? <div className="text-sm text-gray-500">Nadie abrió el examen todavía.</div>
+                    : (
+                        <table className="table-auto w-full border-collapse text-sm">
+                            <thead className="bg-gray-100">
+                                <tr>
+                                    <th className="px-4 py-2 text-left">Usuario</th>
+                                    <th className="px-4 py-2 text-left">IP</th>
+                                    <th className="px-4 py-2">Desde</th>
+                                    <th className="px-4 py-2">Última actividad</th>
+                                    <th className="px-4 py-2"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {monitor.sessions.map(session => (
+                                    <tr key={session.userId} className="border-b">
+                                        <td className="px-4 py-2">{session.userId}</td>
+                                        <td className="px-4 py-2 font-mono">{session.ip}</td>
+                                        <td className="px-4 py-2 text-center">{formatTime(session.startedAt)}</td>
+                                        <td className="px-4 py-2 text-center">{formatTime(session.lastSeen)}</td>
+                                        <td className="px-4 py-2 text-right">
+                                            <button type="button" disabled={releasing === session.userId} onClick={() => release(session.userId)}
+                                                className="rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50 disabled:opacity-50">
+                                                Liberar
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
             </section>
 
             <label className="mb-2 inline-flex items-center gap-2 text-sm">
