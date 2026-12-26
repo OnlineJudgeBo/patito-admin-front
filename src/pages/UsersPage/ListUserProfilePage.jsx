@@ -3,6 +3,8 @@ import { apiService } from '../../services/apiService';
 import { ChangePasswordComponent } from './ChangePasswordComponent';
 import { DeleteAccountComponent } from './DeleteAccountComponent';
 import { EditProfileComponent } from './EditProfileComponent';
+import { HideUserNameComponent } from './HideUserNameComponent';
+import { getAdminAuthState } from '../../utils/auth';
 
 function ListUserProfilePage() {
     const [users, setUsers] = useState([]);
@@ -12,6 +14,8 @@ function ListUserProfilePage() {
     const [currentPage, setCurrentPage] = useState(1);
     const [usersPerPage] = useState(500);
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'ascending' });
+    // Only administrators may hide usernames (API: POST users/{id}/hide-name).
+    const isAdmin = getAdminAuthState().roles.some(role => role.toLowerCase() === 'administrador');
 
     useEffect(() => {
         fetchUsers();
@@ -102,6 +106,7 @@ function ListUserProfilePage() {
                                 <th className="px-4 py-2 cursor-pointer" onClick={() => requestSort('lastname')}>Apellido▲▼</th>
                                 <th className="px-4 py-2">Editar</th>
                                 <th className="px-4 py-2">Cambiar Clave</th>
+                                {isAdmin && <th className="px-4 py-2">Nombre</th>}
                                 <th className="px-4 py-2">Desactivar</th>
                             </tr>
                         </thead>
@@ -118,6 +123,11 @@ function ListUserProfilePage() {
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                         <ChangePasswordComponent userId={user.userId} />
                                     </td>
+                                    {isAdmin && (
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                            <HideUserNameComponent userId={user.userId} />
+                                        </td>
+                                    )}
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                         <DeleteAccountComponent userId={user.userId} />
                                     </td>
