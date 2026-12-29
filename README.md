@@ -1,12 +1,14 @@
-# Panel de administración de Patito
+# Patito admin panel
 
-Frontend del panel administrativo. Sirve para manejar usuarios, problemas, concursos, cursos, temas, cronogramas y archivos de prueba.
+English · [Español](README.es.md)
 
-Está hecho con React y Vite. La ruta base es `/admin/`.
+Frontend of the admin panel. It manages users, problems, contests, courses, topics, schedules and test files.
 
-## Levantarlo localmente
+It is built with React and Vite. The base path is `/admin/`.
 
-Se necesita Node.js 20 y npm.
+## Running it locally
+
+You need Node.js 20 and npm.
 
 ```bash
 cp .env.example .env
@@ -14,25 +16,25 @@ npm ci
 npm run dev
 ```
 
-El panel abre en <http://localhost:3002/admin/>.
+The panel opens at <http://localhost:3002/admin/>.
 
-## Dependencias
+## Dependencies
 
-Para iniciar y navegar el frontend solo hace falta Node.js. Para iniciar sesión y cargar datos necesita:
+Only Node.js is needed to start the frontend and browse it. To log in and load data it needs:
 
-1. `patito-db`, porque ahí están usuarios, problemas y concursos.
-2. `onlineJudgeAdmin-back`, que expone la API.
-3. `patito-client-web`, porque el cierre de sesión vuelve a la web del juez.
+1. MariaDB, which holds users, problems and contests.
+2. [`onlinejudgebo-admin-api`](https://github.com/OnlineJudgeBo/onlinejudgebo-admin-api), which exposes the API.
+3. [`patito-client-web`](https://github.com/OnlineJudgeBo/patito-client-web), because logging out goes back to the judge website.
 
-El orden ya está configurado en el Compose de la raíz. Desde `src-new/` puedes levantar todo con:
+[`patito-production-deploy`](https://github.com/OnlineJudgeBo/patito-production-deploy) already has that order configured. From there you can start everything with:
 
 ```bash
 docker compose up -d --build
 ```
 
-En ese stack el panel queda en <http://localhost:8083/admin/> y la API en <http://localhost:8088/api>.
+In that stack the panel is at <http://localhost:8083/admin/> and the API at <http://localhost:8088/api>.
 
-En `.env` se define la conexión con la API:
+`.env` defines the connection to the API:
 
 ```env
 VITE_API_URL=http://localhost:8088/api
@@ -40,82 +42,82 @@ VITE_LOGOUT_URL=http://localhost:8082/oj/logout.php
 VITE_SITE_ID=1
 ```
 
-| Variable | Para qué sirve | Obligatoria |
+| Variable | What it is for | Required |
 | --- | --- | --- |
-| `VITE_API_URL` | URL base de la API. Debe incluir `/api`. | Sí |
-| `VITE_LOGOUT_URL` | Ruta de logout de la web PHP. | Sí |
-| `VITE_SITE_ID` | Sitio usado cuando el token no trae `site_id`. | No, usa `1` |
+| `VITE_API_URL` | Base URL of the API. Must include `/api`. | Yes |
+| `VITE_LOGOUT_URL` | Logout path of the PHP website. | Yes |
+| `VITE_SITE_ID` | Site used when the token has no `site_id`. | No, defaults to `1` |
 
-Las variables `VITE_*` se guardan dentro del build. Para una imagen ya construida usa `public/config.js`, que tiene prioridad sobre `.env`.
+`VITE_*` variables are baked into the build. For an image that is already built use `public/config.js`, which takes priority over `.env`.
 
-## Configuración del despliegue
+## Deployment configuration
 
-`public/config.js` permite cambiar la URL de la API sin volver a construir la imagen:
+`public/config.js` lets you change the API URL without rebuilding the image:
 
 ```js
 window.__APP_CONFIG__ = {
-  API_URL: 'https://mi-dominio.com/api',
+  API_URL: 'https://my-domain.com/api',
   SITE_ID: 1,
-  LOGOUT_URL: 'https://mi-dominio.com/oj/logout.php'
+  LOGOUT_URL: 'https://my-domain.com/oj/logout.php'
 };
 ```
 
-No pongas claves ni tokens ahí. El navegador puede leer todo el contenido del archivo.
+Do not put keys or tokens there. The browser can read the whole file.
 
-## Comandos
+## Commands
 
 ```bash
-npm run dev       # desarrollo
+npm run dev       # development
 npm run lint      # ESLint
-npm run build     # genera dist/
-npm run preview   # abre el build localmente
+npm run build     # builds dist/
+npm run preview   # serves the build locally
 ```
 
-## Arquitectura
+## Architecture
 
-La aplicación no tiene una capa de estado complicada. El recorrido normal es este:
+The app has no complex state layer. The usual path is:
 
 ```text
 Routes.jsx
    └── PrivateRoute
-       └── página
+       └── page
            └── apiService
-               └── API de administración
+               └── admin API
 ```
 
-- `Routes.jsx` decide qué página mostrar.
-- `UseAuth` revisa la sesión y `PrivateRoute` bloquea las rutas privadas.
-- Las páginas juntan formularios y componentes de cada módulo.
-- `apiService.js` concentra las llamadas HTTP, el token y el `SITE_ID`.
-- `runtimeConfig` lee primero `public/config.js` y después las variables de Vite.
+- `Routes.jsx` decides which page to show.
+- `UseAuth` checks the session and `PrivateRoute` blocks private routes.
+- Pages put together the forms and components of each module.
+- `apiService.js` holds the HTTP calls, the token and the `SITE_ID`.
+- `runtimeConfig` reads `public/config.js` first and then the Vite variables.
 
-Así evitamos repetir la URL de la API y el manejo del token en cada pantalla.
+This way the API URL and token handling are not repeated on every page.
 
-## Estructura del proyecto
+## Project structure
 
 ```text
 .
 ├── public/
-│   └── config.js        configuración que se cambia al desplegar
+│   └── config.js        configuration changed at deploy time
 ├── src/
-│   ├── assets/          imágenes y recursos
-│   ├── components/      componentes compartidos y UI
-│   ├── context/         estado compartido
-│   ├── hooks/           autenticación y hooks propios
-│   ├── lib/             helpers de componentes
-│   ├── pages/           pantallas por módulo
-│   ├── services/        cliente de la API
-│   ├── utils/           configuración y utilidades
-│   ├── App.jsx          entrada de la aplicación
-│   └── Routes.jsx       rutas y layout principal
-├── .env.example           variables para desarrollo
-├── Dockerfile             build y contenedor Nginx
-├── nginx.conf            ruta /admin/ y fallback de la SPA
-├── package.json          dependencias y comandos
-└── vite.config.js        configuración de Vite
+│   ├── assets/          images and resources
+│   ├── components/      shared and UI components
+│   ├── context/         shared state
+│   ├── hooks/           authentication and custom hooks
+│   ├── lib/             component helpers
+│   ├── pages/           pages by module
+│   ├── services/        API client
+│   ├── utils/           configuration and utilities
+│   ├── App.jsx          app entry point
+│   └── Routes.jsx       routes and main layout
+├── .env.example           development variables
+├── Dockerfile             build and Nginx container
+├── nginx.conf            /admin/ path and SPA fallback
+├── package.json          dependencies and commands
+└── vite.config.js        Vite configuration
 ```
 
-El inicio de sesión usa la cookie `accessToken`. Si la cookie existe, el mismo token se manda en la cabecera `Authorization`.
+Login uses the `accessToken` cookie. If the cookie exists, the same token is sent in the `Authorization` header.
 
 ## Docker
 
@@ -124,4 +126,4 @@ docker build -t patito-admin-ui .
 docker run --rm -p 8080:80 patito-admin-ui
 ```
 
-Queda disponible en <http://localhost:8080/admin/>. Para cambiar `/admin/` hay que revisar `vite.config.js`, `nginx.conf` y las rutas de React.
+It is available at <http://localhost:8080/admin/>. To change `/admin/` you have to update `vite.config.js`, `nginx.conf` and the React routes.
